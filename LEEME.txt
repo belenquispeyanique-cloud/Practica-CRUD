@@ -1,0 +1,60 @@
+PRÁCTICA CRUD CON FLASK Y MYSQL
+
+DATOS DEL ESTUDIANTE
+Apellidos: Quispe Yanique
+Nombres:   Belen
+CI:        [14108598]
+Fecha:     30/11/2026
+
+REQUISITOS
+- Python 3.10 o superior
+- XAMPP (Apache y MySQL)
+- Editor de código (VS Code recomendado)
+
+BASE DE DATOS
+1. Abre XAMPP y enciende Apache y MySQL.
+2. Entra a http://localhost/phpmyadmin.
+3. Ve a la pestaña Importar, elige el archivo academico.sql incluido en la entrega y haz clic en Continuar.
+   (Alternativa: pega el contenido de academico.sql en la pestaña SQL.)
+
+INSTALACIÓN
+1. Abre una terminal en la carpeta del proyecto.
+2. Crea el entorno virtual:
+       py -m venv env
+3. Actívalo:
+       env\Scripts\activate
+4. Instala las dependencias:
+       pip install -r requirements.txt
+
+EJECUCIÓN
+1. Con el entorno activado, ejecuta:
+       python app.py
+2. Abre el navegador en http://127.0.0.1:5000
+
+Si PowerShell bloquea la activación del entorno, ejecuta una vez:
+       Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+
+FUNCIONALIDADES
+- CRUD completo de carreras y estudiantes.
+- Conteo de estudiantes por carrera y gráfica de distribución.
+- Buscador por apellido o correo, filtro por carrera y paginación.
+- Detalle de carrera con sus estudiantes.
+- Validaciones de campos obligatorios, longitudes, formato de correo y duplicados.
+- No se pueden eliminar carreras que tengan estudiantes.
+- Páginas de error personalizadas (404).
+- Notificaciones (toasts) y ventana de confirmación al eliminar.
+
+ESTRUCTURA
+app.py              Rutas y validaciones
+db.py               Conexión y consultas SQL
+templates/          Plantillas HTML (Bootstrap 5)
+static/css/         Estilos con la paleta del proyecto
+static/js/          Animaciones e interfaz (toasts y modal)
+requirements.txt    Dependencias
+README.md           Descripción del proyecto
+academico.sql       Base de datos exportada
+
+NOTAS
+- Las imágenes y avatares se cargan desde internet (Picsum, UI Avatars y DiceBear).
+- La conexión usa el usuario root sin contraseña, como se indica en la práctica.
+- Esta carpeta no incluye env/, que se crea al instalar el entorno.

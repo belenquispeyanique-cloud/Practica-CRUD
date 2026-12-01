@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block titulo %}Carreras{% endblock %}
+
+{% block contenido %}
+<div class="hero mb-4">
+  <img src="https://picsum.photos/seed/universidad-banner/1200/400" alt="Banner de la universidad">
+  <div class="hero-contenido d-flex flex-wrap justify-content-between align-items-end gap-3 w-100">
+    <div>
+      <h1>Carreras</h1>
+      <p class="mb-0 opacity-75">Administra las carreras y revisa cuántos estudiantes tiene cada una.</p>
+    </div>
+    <a href="{{ url_for('crear_carrera') }}" class="btn btn-primary rounded-pill px-4">
+      <i class="bi bi-plus-lg"></i> Nueva carrera
+    </a>
+  </div>
+</div>
+
+{% if carreras %}
+<div class="card mb-4">
+  <div class="card-body p-4">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-5">
+        <h2 class="h5 fw-bold mb-1">Estudiantes por carrera</h2>
+        <p class="texto-suave small mb-3">Distribución actual de la matrícula.</p>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge-conteo"><i class="bi bi-people-fill"></i> {{ carreras|sum(attribute='total_estudiantes')
+            }}</span>
+          <span class="small texto-suave">estudiantes en total</span>
+        </div>
+      </div>
+      <div class="col-lg-7">
+        <div class="grafica-contenedor">
+          <canvas id="graficaCarreras" role="img" aria-label="Gráfica de estudiantes por carrera"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  {% for carrera in carreras %}
+  <div class="col-sm-6 col-xl-4">
+    <div class="card tarjeta-carrera h-100">
+      <div class="imagen-wrapper">
+        <img class="imagen-carrera" src="https://picsum.photos/seed/carrera-{{ carrera.id }}/600/340"
+          alt="{{ carrera.nombre }}">
+        <div class="icono-carrera">
+          <i
+            class="bi {% if 'Sistemas' in carrera.nombre %}bi-cpu{% elif 'Administración' in carrera.nombre %}bi-briefcase{% else %}bi-palette{% endif %}"></i>
+        </div>
+      </div>
+      <div class="card-body d-flex flex-column p-4">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <h2 class="h5 fw-bold mb-0">
+            <a href="{{ url_for('detalle_carrera', id=carrera.id) }}">{{ carrera.nombre }}</a>
+          </h2>
+          <span class="badge-conteo" title="Estudiantes">
+            <i class="bi bi-people-fill"></i> {{ carrera.total_estudiantes }}
+          </span>
+        </div>
+        <p class="texto-suave small flex-grow-1 mb-3">{{ carrera.descripcion or 'Sin descripción' }}</p>
+        <div class="d-flex gap-2">
+          <a href="{{ url_for('detalle_carrera', id=carrera.id) }}" class="btn btn-sm btn-outline-primary flex-fill">
+            <i class="bi bi-eye"></i> Ver
+          </a>
+          <a href="{{ url_for('editar_carrera', id=carrera.id) }}" class="btn btn-sm btn-outline-info flex-fill">
+            <i class="bi bi-pencil-square"></i> Editar
+          </a>
+          <form method="post" action="{{ url_for('eliminar_carrera', id=carrera.id) }}" class="form-eliminar"
+            data-nombre="{{ carrera.nombre }}">
+            <button type="submit" class="btn btn-sm btn-outline-danger">
+              <i class="bi bi-trash"></i>
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card text-center py-5">
+  <img class="estado-vacio-img mx-auto mb-3" src="https://picsum.photos/seed/sin-carreras/440/260" alt="Sin carreras">
+  <p class="texto-suave mb-3">Todavía no hay carreras registradas.</p>
+  <div>
+    <a href="{{ url_for('crear_carrera') }}" class="btn btn-primary rounded-pill px-4">
+      <i class="bi bi-plus-lg"></i> Crear la primera
+    </a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if carreras %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  (function () {
+    var etiquetas = {{ carreras| map(attribute = 'nombre') | list | tojson  }};
+  var valores = {{ carreras| map(attribute = 'total_estudiantes') | list | tojson }};
+  var colores = ['#EE6C29', '#7aa6b3', '#282B2B', '#f4a261', '#5f8f9c', '#b5542a'];
+
+  var lienzo = document.getElementById('graficaCarreras');
+  if (!lienzo || typeof Chart === 'undefined') return;
+
+  Chart.defaults.font.family = "'Poppins', sans-serif";
+  Chart.defaults.color = '#6b7070';
+
+  new Chart(lienzo, {
+    type: 'doughnut',
+    data: {
+      labels: etiquetas,
+      datasets: [{
+        data: valores,
+        backgroundColor: etiquetas.map(function (_, i) { return colores[i % colores.length]; }),
+        borderWidth: 0,
+        hoverOffset: 14
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '62%',
+      animation: { animateRotate: true, animateScale: true, duration: 1200 },
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { usePointStyle: true, padding: 18 }
+        },
+        tooltip: {
+          backgroundColor: '#282B2B',
+          padding: 12,
+          cornerRadius: 10,
+          callbacks: {
+            label: function (ctx) {
+              return ' ' + ctx.parsed + ' estudiante(s)';
+            }
+          }
+        }
+      }
+    }
+  });
+  }) ();
+</script>
+{% endif %}
+{% endblock %}

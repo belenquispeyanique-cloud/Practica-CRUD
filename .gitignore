@@ -1,0 +1,39 @@
+# Entorno virtual
+env/
+venv/
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+build/
+dist/
+
+# Variables de entorno y configuración local
+.env
+.env.*
+
+# Editores
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Sistema operativo
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+# Logs y caché
+*.log
+.cache/
+.pytest_cache/
+
+# Exportaciones locales (si no quieres subir el .sql al repositorio)
+# academico.sql
