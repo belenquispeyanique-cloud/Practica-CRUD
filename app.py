@@ -1,365 +1,218 @@
+import os
 import re
-from math import ceil
+from datetime import timedelta
 
-from flask import Flask, render_template, request, redirect, url_for, flash, abort
+from flask import Flask, request, jsonify
+from flask_jwt_extended import JWTManager, create_access_token
 from mysql.connector import Error as MySQLError
+from werkzeug.security import check_password_hash
+from dotenv import load_dotenv
+from auth import roles_requeridos
+
 
 import db
 
-app = Flask(__name__)
-app.secret_key = "cambia-esta-clave-por-una-muy-larga-y-secreta"
+load_dotenv()
 
-POR_PAGINA = 10
+app = Flask(__name__)
+app.config["JWT_SECRET_KEY"] = os.getenv("JWT_SECRET", "clave-de-respaldo-cambiar")
+app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(minutes=30)
+
+jwt = JWTManager(app)
+
 PATRON_CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
+def convertir_id(valor):
+    if isinstance(valor, bool):
+        return None
+    if isinstance(valor, int):
+        return valor
+    if isinstance(valor, str) and valor.strip().isdigit():
+        return int(valor.strip())
+    return None
 
-# ---------------------------------------------------------------
-# Validaciones
-# ---------------------------------------------------------------
 
-def validar_carrera(nombre, descripcion, excluir_id=None):
-    """Devuelve una lista con los errores encontrados (vacía si todo está bien)."""
+def limpiar_texto(valor):
+    if valor is None:
+        return ""
+    return str(valor).strip()
+
+
+def validar_estudiante(datos):
     errores = []
+
+    nombre = limpiar_texto(datos.get("nombre"))
+    apellido = limpiar_texto(datos.get("apellido"))
+    correo = limpiar_texto(datos.get("correo")).lower()
+    carrera_id = convertir_id(datos.get("carrera_id"))
 
     if not nombre:
-        errores.append("El nombre de la carrera es obligatorio.")
-    elif len(nombre) > 100:
-        errores.append("El nombre de la carrera no puede tener más de 100 caracteres.")
-    elif db.existe_nombre_carrera(nombre, excluir_id):
-        errores.append("Ya existe una carrera con ese nombre.")
-
-    if len(descripcion) > 255:
-        errores.append("La descripción no puede tener más de 255 caracteres.")
-
-    return errores
-
-
-def validar_estudiante(datos, excluir_id=None):
-    """Devuelve una lista con los errores encontrados (vacía si todo está bien)."""
-    errores = []
-
-    if not datos["nombre"]:
         errores.append("El nombre es obligatorio.")
-    elif len(datos["nombre"]) > 80:
+    elif len(nombre) > 80:
         errores.append("El nombre no puede tener más de 80 caracteres.")
 
-    if not datos["apellido"]:
+    if not apellido:
         errores.append("El apellido es obligatorio.")
-    elif len(datos["apellido"]) > 80:
+    elif len(apellido) > 80:
         errores.append("El apellido no puede tener más de 80 caracteres.")
 
-    if not datos["correo"]:
+    if not correo:
         errores.append("El correo es obligatorio.")
-    elif len(datos["correo"]) > 120:
+    elif len(correo) > 120:
         errores.append("El correo no puede tener más de 120 caracteres.")
-    elif not PATRON_CORREO.match(datos["correo"]):
+    elif not PATRON_CORREO.match(correo):
         errores.append("El correo no tiene un formato válido.")
-    elif db.existe_correo_estudiante(datos["correo"], excluir_id):
-        errores.append("Ya existe un estudiante registrado con ese correo.")
 
-    if not datos["carrera_id"].isdigit():
-        errores.append("Debes elegir una carrera.")
-    elif db.obtener_carrera(int(datos["carrera_id"])) is None:
-        errores.append("La carrera elegida no existe.")
+    if carrera_id is None:
+        errores.append("La carrera es obligatoria y debe ser un número.")
+    elif not db.existe_carrera(carrera_id):
+        errores.append("La carrera indicada no existe.")
 
-    return errores
-
-
-def datos_estudiante_desde_formulario():
-    """Lee el formulario y limpia los valores (sin guardar nada todavía)."""
-    return {
-        "nombre": request.form.get("nombre", "").strip(),
-        "apellido": request.form.get("apellido", "").strip(),
-        "correo": request.form.get("correo", "").strip().lower(),
-        "carrera_id": request.form.get("carrera_id", "").strip(),
+    limpio = {
+        "nombre": nombre,
+        "apellido": apellido,
+        "correo": correo,
+        "carrera_id": carrera_id,
     }
+    return limpio, errores
 
 
-# ---------------------------------------------------------------
-# Ruta principal
-# ---------------------------------------------------------------
-
-@app.route("/")
-def inicio():
-    return redirect(url_for("listar_carreras"))
+def leer_json():
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return None
+    return datos
 
 
-# ---------------------------------------------------------------
-# Carreras
-# ---------------------------------------------------------------
-
-@app.route("/carreras")
-def listar_carreras():
-    carreras = db.listar_carreras()
-    return render_template("carreras/lista.html", carreras=carreras)
-
-
-@app.route("/carreras/nueva", methods=["GET", "POST"])
-def crear_carrera():
-    if request.method == "POST":
-        nombre = request.form.get("nombre", "").strip()
-        descripcion = request.form.get("descripcion", "").strip()
-
-        errores = validar_carrera(nombre, descripcion)
-        if errores:
-            for error in errores:
-                flash(error, "danger")
-            return render_template(
-                "carreras/form.html",
-                carrera={"nombre": nombre, "descripcion": descripcion},
-                titulo="Nueva carrera",
-                accion=url_for("crear_carrera"),
-            )
-
-        try:
-            db.crear_carrera(nombre, descripcion)
-        except MySQLError:
-            flash("Ocurrió un error al guardar la carrera. Inténtalo de nuevo.", "danger")
-            return render_template(
-                "carreras/form.html",
-                carrera={"nombre": nombre, "descripcion": descripcion},
-                titulo="Nueva carrera",
-                accion=url_for("crear_carrera"),
-            )
-
-        flash("Carrera creada correctamente.", "success")
-        return redirect(url_for("listar_carreras"))
-
-    return render_template(
-        "carreras/form.html",
-        carrera={"nombre": "", "descripcion": ""},
-        titulo="Nueva carrera",
-        accion=url_for("crear_carrera"),
-    )
-
-@app.route("/carreras/<int:id>")
-def detalle_carrera(id):
-    carrera = db.obtener_carrera(id)
-    if carrera is None:
-        abort(404)
-    estudiantes = db.listar_estudiantes_de_carrera(id)
-    return render_template(
-        "carreras/detalle.html",
-        carrera=carrera,
-        estudiantes=estudiantes,
-    )
-
-
-@app.route("/carreras/<int:id>/editar", methods=["GET", "POST"])
-def editar_carrera(id):
-    carrera = db.obtener_carrera(id)
-    if carrera is None:
-        abort(404)
-
-    if request.method == "POST":
-        nombre = request.form.get("nombre", "").strip()
-        descripcion = request.form.get("descripcion", "").strip()
-
-        errores = validar_carrera(nombre, descripcion, excluir_id=id)
-        if errores:
-            for error in errores:
-                flash(error, "danger")
-            return render_template(
-                "carreras/form.html",
-                carrera={"id": id, "nombre": nombre, "descripcion": descripcion},
-                titulo="Editar carrera",
-                accion=url_for("editar_carrera", id=id),
-            )
-
-        try:
-            db.actualizar_carrera(id, nombre, descripcion)
-        except MySQLError:
-            flash("Ocurrió un error al actualizar la carrera. Inténtalo de nuevo.", "danger")
-            return render_template(
-                "carreras/form.html",
-                carrera={"id": id, "nombre": nombre, "descripcion": descripcion},
-                titulo="Editar carrera",
-                accion=url_for("editar_carrera", id=id),
-            )
-
-        flash("Carrera actualizada correctamente.", "success")
-        return redirect(url_for("listar_carreras"))
-
-    return render_template(
-        "carreras/form.html",
-        carrera=carrera,
-        titulo="Editar carrera",
-        accion=url_for("editar_carrera", id=id),
-    )
-
-
-@app.route("/carreras/<int:id>/eliminar", methods=["POST"])
-def eliminar_carrera(id):
-    carrera = db.obtener_carrera(id)
-    if carrera is None:
-        abort(404)
-
-    if db.contar_estudiantes_de_carrera(id) > 0:
-        flash(
-            f"No se puede eliminar «{carrera['nombre']}» porque tiene estudiantes inscritos.",
-            "warning",
-        )
-        return redirect(url_for("listar_carreras"))
-
-    try:
-        db.eliminar_carrera(id)
-    except MySQLError:
-        flash("Ocurrió un error al eliminar la carrera.", "danger")
-        return redirect(url_for("listar_carreras"))
-
-    flash(f"Carrera «{carrera['nombre']}» eliminada.", "success")
-    return redirect(url_for("listar_carreras"))
-
-
-# ---------------------------------------------------------------
-# Estudiantes
-# ---------------------------------------------------------------
-
-@app.route("/estudiantes")
+@app.route("/api/estudiantes", methods=["GET"])
 def listar_estudiantes():
-    busqueda = request.args.get("q", "").strip()
-    carrera_id = request.args.get("carrera", type=int)
+    busqueda = request.args.get("q", "").strip() or None
+    carrera_id = convertir_id(request.args.get("carrera"))
     pagina = request.args.get("pagina", 1, type=int)
+    por_pagina = request.args.get("por_pagina", 10, type=int)
+
     if pagina is None or pagina < 1:
         pagina = 1
+    if por_pagina is None or por_pagina < 1 or por_pagina > 100:
+        por_pagina = 10
 
     estudiantes, total = db.listar_estudiantes(
-        busqueda=busqueda or None,
-        carrera_id=carrera_id,
-        pagina=pagina,
-        por_pagina=POR_PAGINA,
-    )
-    total_paginas = max(1, ceil(total / POR_PAGINA))
-
-    return render_template(
-        "estudiantes/lista.html",
-        estudiantes=estudiantes,
-        carreras=db.listar_carreras_simple(),
         busqueda=busqueda,
         carrera_id=carrera_id,
         pagina=pagina,
-        total=total,
-        total_paginas=total_paginas,
+        por_pagina=por_pagina,
     )
 
+    return jsonify({
+        "total": total,
+        "pagina": pagina,
+        "por_pagina": por_pagina,
+        "estudiantes": estudiantes,
+    }), 200
 
-@app.route("/estudiantes/nuevo", methods=["GET", "POST"])
+
+@app.route("/api/estudiantes", methods=["POST"])
+@roles_requeridos("editor", "admin")
 def crear_estudiante():
-    carreras = db.listar_carreras_simple()
+    datos = leer_json()
+    if datos is None:
+        return jsonify({"error": "El cuerpo de la petición debe ser JSON válido."}), 400
 
-    if request.method == "POST":
-        datos = datos_estudiante_desde_formulario()
+    limpio, errores = validar_estudiante(datos)
+    if errores:
+        return jsonify({"error": "Datos inválidos.", "detalles": errores}), 400
 
-        errores = validar_estudiante(datos)
-        if errores:
-            for error in errores:
-                flash(error, "danger")
-            return render_template(
-                "estudiantes/form.html",
-                estudiante=datos,
-                carreras=carreras,
-                titulo="Nuevo estudiante",
-                accion=url_for("crear_estudiante"),
-            )
+    if db.existe_correo_estudiante(limpio["correo"]):
+        return jsonify({"error": "Ya existe un estudiante con ese correo."}), 409
 
-        try:
-            db.crear_estudiante(
-                datos["nombre"], datos["apellido"], datos["correo"], int(datos["carrera_id"])
-            )
-        except MySQLError:
-            flash("Ocurrió un error al guardar el estudiante. Inténtalo de nuevo.", "danger")
-            return render_template(
-                "estudiantes/form.html",
-                estudiante=datos,
-                carreras=carreras,
-                titulo="Nuevo estudiante",
-                accion=url_for("crear_estudiante"),
-            )
-
-        flash("Estudiante creado correctamente.", "success")
-        return redirect(url_for("listar_estudiantes"))
-
-    return render_template(
-        "estudiantes/form.html",
-        estudiante={"nombre": "", "apellido": "", "correo": "", "carrera_id": ""},
-        carreras=carreras,
-        titulo="Nuevo estudiante",
-        accion=url_for("crear_estudiante"),
+    nuevo_id = db.crear_estudiante(
+        limpio["nombre"],
+        limpio["apellido"],
+        limpio["correo"],
+        limpio["carrera_id"],
     )
+    estudiante = db.obtener_estudiante(nuevo_id)
+    return jsonify(estudiante), 201
 
 
-@app.route("/estudiantes/<int:id>/editar", methods=["GET", "POST"])
+@app.route("/api/estudiantes/<int:id>", methods=["PUT"])
+@roles_requeridos("editor", "admin")
 def editar_estudiante(id):
-    estudiante = db.obtener_estudiante(id)
-    if estudiante is None:
-        abort(404)
+    if db.obtener_estudiante(id) is None:
+        return jsonify({"error": "El estudiante no existe."}), 404
 
-    carreras = db.listar_carreras_simple()
+    datos = leer_json()
+    if datos is None:
+        return jsonify({"error": "El cuerpo de la petición debe ser JSON válido."}), 400
 
-    if request.method == "POST":
-        datos = datos_estudiante_desde_formulario()
+    limpio, errores = validar_estudiante(datos)
+    if errores:
+        return jsonify({"error": "Datos inválidos.", "detalles": errores}), 400
 
-        errores = validar_estudiante(datos, excluir_id=id)
-        if errores:
-            for error in errores:
-                flash(error, "danger")
-            datos["id"] = id
-            return render_template(
-                "estudiantes/form.html",
-                estudiante=datos,
-                carreras=carreras,
-                titulo="Editar estudiante",
-                accion=url_for("editar_estudiante", id=id),
-            )
+    if db.existe_correo_estudiante(limpio["correo"], excluir_id=id):
+        return jsonify({"error": "Ya existe un estudiante con ese correo."}), 409
 
-        try:
-            db.actualizar_estudiante(
-                id, datos["nombre"], datos["apellido"], datos["correo"], int(datos["carrera_id"])
-            )
-        except MySQLError:
-            flash("Ocurrió un error al actualizar el estudiante. Inténtalo de nuevo.", "danger")
-            datos["id"] = id
-            return render_template(
-                "estudiantes/form.html",
-                estudiante=datos,
-                carreras=carreras,
-                titulo="Editar estudiante",
-                accion=url_for("editar_estudiante", id=id),
-            )
-
-        flash("Estudiante actualizado correctamente.", "success")
-        return redirect(url_for("listar_estudiantes"))
-
-    return render_template(
-        "estudiantes/form.html",
-        estudiante=estudiante,
-        carreras=carreras,
-        titulo="Editar estudiante",
-        accion=url_for("editar_estudiante", id=id),
+    db.actualizar_estudiante(
+        id,
+        limpio["nombre"],
+        limpio["apellido"],
+        limpio["correo"],
+        limpio["carrera_id"],
     )
+    return jsonify(db.obtener_estudiante(id)), 200
 
 
-@app.route("/estudiantes/<int:id>/eliminar", methods=["POST"])
+@app.route("/api/estudiantes/<int:id>", methods=["DELETE"])
+@roles_requeridos("admin")
 def eliminar_estudiante(id):
-    estudiante = db.obtener_estudiante(id)
-    if estudiante is None:
-        abort(404)
+    if db.obtener_estudiante(id) is None:
+        return jsonify({"error": "El estudiante no existe."}), 404
 
-    try:
-        db.eliminar_estudiante(id)
-    except MySQLError:
-        flash("Ocurrió un error al eliminar el estudiante.", "danger")
-        return redirect(url_for("listar_estudiantes"))
+    db.eliminar_estudiante(id)
+    return jsonify({"mensaje": "Estudiante eliminado correctamente.", "id": id}), 200
 
-    flash(f"Estudiante «{estudiante['nombre']} {estudiante['apellido']}» eliminado.", "success")
-    return redirect(url_for("listar_estudiantes"))
+
+@app.errorhandler(400)
+def error_400(error):
+    return jsonify({"error": "Solicitud incorrecta."}), 400
+
 
 @app.errorhandler(404)
-def pagina_no_encontrada(error):
-    return render_template("404.html"), 404
-# ---------------------------------------------------------------
-# Arranque
-# ---------------------------------------------------------------
+def error_404(error):
+    return jsonify({"error": "Recurso no encontrado."}), 404
+
+
+@app.errorhandler(405)
+def error_405(error):
+    return jsonify({"error": "Método no permitido para esta ruta."}), 405
+
+
+@app.errorhandler(MySQLError)
+def error_base_datos(error):
+    return jsonify({"error": "Error en la base de datos.", "detalle": str(error)}), 500
+
+
+@app.route("/api/login", methods=["POST"])
+def login():
+    datos = leer_json()
+    if datos is None:
+        return jsonify({"error": "El cuerpo de la petición debe ser JSON válido."}), 400
+
+    username = limpiar_texto(datos.get("username"))
+    password = datos.get("password") or ""
+
+    if not username or not password:
+        return jsonify({"error": "Usuario y contraseña son obligatorios."}), 400
+
+    usuario = db.obtener_usuario(username)
+    if usuario is None or not check_password_hash(usuario["password_hash"], password):
+        return jsonify({"error": "Credenciales incorrectas."}), 401
+
+    token = create_access_token(
+        identity=usuario["username"],
+        additional_claims={"rol": usuario["rol"]},
+    )
+    return jsonify({"access_token": token}), 200
 
 if __name__ == "__main__":
     app.run(debug=True)

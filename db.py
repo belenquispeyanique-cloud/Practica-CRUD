@@ -1,11 +1,16 @@
+import os
+
 import mysql.connector
+from dotenv import load_dotenv
 from mysql.connector import Error
 
+load_dotenv()
+
 DB_CONFIG = {
-    "host": "localhost",
-    "user": "root",
-    "password": "",
-    "database": "academico",
+    "host": os.getenv("DB_HOST", "localhost"),
+    "user": os.getenv("DB_USER", "root"),
+    "password": os.getenv("DB_PASSWORD", ""),
+    "database": os.getenv("DB_NAME", "academico1"),
     "charset": "utf8mb4",
 }
 
@@ -14,12 +19,7 @@ def get_connection():
     return mysql.connector.connect(**DB_CONFIG)
 
 
-# ---------------------------------------------------------------
-# Carreras
-# ---------------------------------------------------------------
-
 def listar_carreras():
-    """Devuelve todas las carreras con el número de estudiantes de cada una."""
     conn = get_connection()
     try:
         cursor = conn.cursor(dictionary=True)
@@ -40,7 +40,6 @@ def listar_carreras():
 
 
 def obtener_carrera(carrera_id):
-    """Devuelve una carrera por su id o None si no existe."""
     conn = get_connection()
     try:
         cursor = conn.cursor(dictionary=True)
@@ -54,8 +53,21 @@ def obtener_carrera(carrera_id):
         conn.close()
 
 
+def existe_carrera(carrera_id):
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT COUNT(*) FROM carreras WHERE id = %s",
+            (carrera_id,),
+        )
+        return cursor.fetchone()[0] > 0
+    finally:
+        cursor.close()
+        conn.close()
+
+
 def existe_nombre_carrera(nombre, excluir_id=None):
-    """Indica si ya existe una carrera con ese nombre (ignorando la de excluir_id)."""
     conn = get_connection()
     try:
         cursor = conn.cursor()
@@ -76,7 +88,6 @@ def existe_nombre_carrera(nombre, excluir_id=None):
 
 
 def crear_carrera(nombre, descripcion):
-    """Inserta una carrera. Devuelve el id generado."""
     conn = get_connection()
     try:
         cursor = conn.cursor()
@@ -95,7 +106,6 @@ def crear_carrera(nombre, descripcion):
 
 
 def actualizar_carrera(carrera_id, nombre, descripcion):
-    """Actualiza nombre y descripción de una carrera."""
     conn = get_connection()
     try:
         cursor = conn.cursor()
@@ -114,7 +124,6 @@ def actualizar_carrera(carrera_id, nombre, descripcion):
 
 
 def contar_estudiantes_de_carrera(carrera_id):
-    """Cuenta cuántos estudiantes pertenecen a una carrera."""
     conn = get_connection()
     try:
         cursor = conn.cursor()
@@ -129,14 +138,10 @@ def contar_estudiantes_de_carrera(carrera_id):
 
 
 def eliminar_carrera(carrera_id):
-    """Elimina una carrera. Devuelve el número de filas borradas (0 o 1)."""
     conn = get_connection()
     try:
         cursor = conn.cursor()
-        cursor.execute(
-            "DELETE FROM carreras WHERE id = %s",
-            (carrera_id,),
-        )
+        cursor.execute("DELETE FROM carreras WHERE id = %s", (carrera_id,))
         conn.commit()
         return cursor.rowcount
     except Error:
@@ -147,17 +152,18 @@ def eliminar_carrera(carrera_id):
         conn.close()
 
 
-# ---------------------------------------------------------------
-# Estudiantes
-# ---------------------------------------------------------------
+def listar_carreras_simple():
+    conn = get_connection()
+    try:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("SELECT id, nombre FROM carreras ORDER BY nombre")
+        return cursor.fetchall()
+    finally:
+        cursor.close()
+        conn.close()
+
 
 def listar_estudiantes(busqueda=None, carrera_id=None, pagina=1, por_pagina=10):
-    """
-    Devuelve (lista_de_estudiantes, total_registros).
-    - busqueda: texto que se busca en apellido o correo.
-    - carrera_id: filtra por carrera.
-    - pagina / por_pagina: paginación.
-    """
     condiciones = []
     parametros = []
 
@@ -197,15 +203,13 @@ def listar_estudiantes(busqueda=None, carrera_id=None, pagina=1, por_pagina=10):
             """,
             tuple(parametros + [por_pagina, offset]),
         )
-        estudiantes = cursor.fetchall()
-        return estudiantes, total
+        return cursor.fetchall(), total
     finally:
         cursor.close()
         conn.close()
 
 
 def obtener_estudiante(estudiante_id):
-    """Devuelve un estudiante por su id o None si no existe."""
     conn = get_connection()
     try:
         cursor = conn.cursor(dictionary=True)
@@ -224,7 +228,6 @@ def obtener_estudiante(estudiante_id):
 
 
 def existe_correo_estudiante(correo, excluir_id=None):
-    """Indica si ya existe un estudiante con ese correo (ignorando el de excluir_id)."""
     conn = get_connection()
     try:
         cursor = conn.cursor()
@@ -245,7 +248,6 @@ def existe_correo_estudiante(correo, excluir_id=None):
 
 
 def crear_estudiante(nombre, apellido, correo, carrera_id):
-    """Inserta un estudiante. Devuelve el id generado."""
     conn = get_connection()
     try:
         cursor = conn.cursor()
@@ -267,7 +269,6 @@ def crear_estudiante(nombre, apellido, correo, carrera_id):
 
 
 def actualizar_estudiante(estudiante_id, nombre, apellido, correo, carrera_id):
-    """Actualiza los datos de un estudiante, incluida su carrera."""
     conn = get_connection()
     try:
         cursor = conn.cursor()
@@ -290,14 +291,10 @@ def actualizar_estudiante(estudiante_id, nombre, apellido, correo, carrera_id):
 
 
 def eliminar_estudiante(estudiante_id):
-    """Elimina un estudiante. Devuelve el número de filas borradas (0 o 1)."""
     conn = get_connection()
     try:
         cursor = conn.cursor()
-        cursor.execute(
-            "DELETE FROM estudiantes WHERE id = %s",
-            (estudiante_id,),
-        )
+        cursor.execute("DELETE FROM estudiantes WHERE id = %s", (estudiante_id,))
         conn.commit()
         return cursor.rowcount
     except Error:
@@ -306,6 +303,7 @@ def eliminar_estudiante(estudiante_id):
     finally:
         cursor.close()
         conn.close()
+
 
 def listar_estudiantes_de_carrera(carrera_id):
     conn = get_connection()
@@ -325,17 +323,37 @@ def listar_estudiantes_de_carrera(carrera_id):
         cursor.close()
         conn.close()
 
-# ---------------------------------------------------------------
-# Datos auxiliares para los formularios
-# ---------------------------------------------------------------
 
-def listar_carreras_simple():
-    """Devuelve id y nombre de todas las carreras, para llenar listas desplegables."""
+def obtener_usuario(username):
     conn = get_connection()
     try:
         cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT id, nombre FROM carreras ORDER BY nombre")
-        return cursor.fetchall()
+        cursor.execute(
+            "SELECT id, username, password_hash, rol FROM usuarios WHERE username = %s",
+            (username,),
+        )
+        return cursor.fetchone()
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def crear_usuario(username, password_hash, rol):
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO usuarios (username, password_hash, rol)
+            VALUES (%s, %s, %s)
+            """,
+            (username, password_hash, rol),
+        )
+        conn.commit()
+        return cursor.lastrowid
+    except Error:
+        conn.rollback()
+        raise
     finally:
         cursor.close()
         conn.close()
