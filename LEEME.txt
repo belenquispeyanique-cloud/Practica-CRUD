@@ -1,21 +1,23 @@
-PRÁCTICA CRUD CON FLASK Y MYSQL
+PRÁCTICA 3: API REST CON JWT, ROLES Y CRUD DE ESTUDIANTES
 
 DATOS DEL ESTUDIANTE
 Apellidos: Quispe Yanique
 Nombres:   Belen
-CI:        [14108598]
-Fecha:     30/11/2026
+Paralelo:  B - INF 133 - PROGRAMACION WEB III
+CI:        14108598
+Fecha:     01/12/2026
 
 REQUISITOS
 - Python 3.10 o superior
 - XAMPP (Apache y MySQL)
 - Editor de código (VS Code recomendado)
+- Thunder Client (extensión de VS Code) para probar la API
 
 BASE DE DATOS
 1. Abre XAMPP y enciende Apache y MySQL.
 2. Entra a http://localhost/phpmyadmin.
-3. Ve a la pestaña Importar, elige el archivo academico.sql incluido en la entrega y haz clic en Continuar.
-   (Alternativa: pega el contenido de academico.sql en la pestaña SQL.)
+3. Ve a la pestaña Importar, elige el archivo academico1.sql incluido en la entrega y haz clic en Continuar.
+   (Alternativa: pega el contenido de academico1.sql en la pestaña SQL.)
 
 INSTALACIÓN
 1. Abre una terminal en la carpeta del proyecto.
@@ -26,35 +28,64 @@ INSTALACIÓN
 4. Instala las dependencias:
        pip install -r requirements.txt
 
+CONFIGURACIÓN
+Crea un archivo llamado .env en la raíz del proyecto con este contenido:
+
+       DB_HOST=localhost
+       DB_USER=root
+       DB_PASSWORD=
+       DB_NAME=academico1
+       JWT_SECRET=clave-larga-y-secreta-para-la-practica
+
+REGISTRO DE USUARIOS DE PRUEBA
+Ejecuta una sola vez:
+       python crear_usuario.py
+
+Usuarios creados:
+- admin / admin123  (rol admin)
+- editor / editor123 (rol editor)
+
 EJECUCIÓN
 1. Con el entorno activado, ejecuta:
        python app.py
-2. Abre el navegador en http://127.0.0.1:5000
+2. Abre el navegador en http://127.0.0.1:5000/login
 
 Si PowerShell bloquea la activación del entorno, ejecuta una vez:
        Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 
-FUNCIONALIDADES
-- CRUD completo de carreras y estudiantes.
-- Conteo de estudiantes por carrera y gráfica de distribución.
-- Buscador por apellido o correo, filtro por carrera y paginación.
-- Detalle de carrera con sus estudiantes.
-- Validaciones de campos obligatorios, longitudes, formato de correo y duplicados.
-- No se pueden eliminar carreras que tengan estudiantes.
-- Páginas de error personalizadas (404).
-- Notificaciones (toasts) y ventana de confirmación al eliminar.
+PRUEBAS CON THUNDER CLIENT
+1. Login: POST http://127.0.0.1:5000/api/login con body JSON
+       {"username": "admin", "password": "admin123"}
+   Copia el valor de access_token.
+2. Para las rutas protegidas, agrega el encabezado:
+       Authorization: Bearer TU_TOKEN
+3. Listar (GET /api/estudiantes): público, no necesita token.
+4. Crear (POST /api/estudiantes): editor y admin.
+5. Editar (PUT /api/estudiantes/1): editor y admin.
+6. Eliminar (DELETE /api/estudiantes/1): solo admin.
+
+CAPTURAS INCLUIDAS (carpeta capturas/)
+- ListarSinProteccion.png       GET de estudiantes sin token.
+- PostSinProteccion.png         POST de estudiantes antes de aplicar protección.
+- postsintokenerror400.png      Error 400 por datos inválidos en POST.
+- GenerarTokenAdmit.png         Login del admin y generación del token.
+- postcontoken200.png           POST de estudiantes con token válido.
+- EliminacionSinTokenError401.png  DELETE sin token, respuesta 401.
+- EliminacionconToken.png       DELETE con token de admin.
 
 ESTRUCTURA
-app.py              Rutas y validaciones
+app.py              Rutas de la API, login y vistas
 db.py               Conexión y consultas SQL
-templates/          Plantillas HTML (Bootstrap 5)
-static/css/         Estilos con la paleta del proyecto
-static/js/          Animaciones e interfaz (toasts y modal)
+auth.py             Decorador de roles (roles_requeridos)
+crear_usuario.py    Registra admin y editor con contraseña cifrada
 requirements.txt    Dependencias
 README.md           Descripción del proyecto
-academico.sql       Base de datos exportada
+academico1.sql      Base de datos exportada
+capturas/           Capturas de Thunder Client
+static/             Estilos y scripts del login y el panel
+templates/          Plantillas HTML (login y panel)
 
 NOTAS
-- Las imágenes y avatares se cargan desde internet (Picsum, UI Avatars y DiceBear).
-- La conexión usa el usuario root sin contraseña, como se indica en la práctica.
-- Esta carpeta no incluye env/, que se crea al instalar el entorno.
+- La contraseña de MySQL está vacía, como se indica en la práctica (usuario root).
+- El archivo .env y la carpeta env/ no se entregan en el repositorio.
+- Las imágenes del login y del panel se cargan con Bootstrap desde internet.
