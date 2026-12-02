@@ -93,31 +93,31 @@ Para usar un endpoint protegido, envía el encabezado `Authorization: Bearer TU_
 
 **1. Listar estudiantes sin protección (GET público)**
 
-![Listar sin protección](capturas/ListarSinProteccion.png)
+![Listar sin protección](cap/ListarSinProteccion.png)
 
 **2. Crear estudiante antes de aplicar protección (POST)**
 
-![POST sin protección](capturas/PostSinProteccion.png)
+![POST sin protección](cap/PostSinProteccion.png)
 
 **3. Error 400 al crear un estudiante con datos inválidos**
 
-![POST con error 400](capturas/postsintokenerror400.png)
+![POST con error 400](cap/postsintokenerror400.png)
 
 **4. Generar token JWT con el usuario admin**
 
-![Token de admin](capturas/GenerarTokenAdmit.png)
+![Token de admin](cap/GenerarTokenAdmit.png)
 
 **5. Crear estudiante con token válido (201)**
 
-![POST con token](capturas/postcontoken200.png)
+![POST con token](cap/postcontoken200.png)
 
 **6. Eliminar estudiante sin token (401)**
 
-![DELETE sin token](capturas/EliminacionSinTokenError401.png)
+![DELETE sin token](cap/EliminacionSinTokenError401.png)
 
 **7. Eliminar estudiante con token de admin**
 
-![DELETE con token](capturas/EliminacionconToken.png)
+![DELETE con token](cap/EliminacionconToken.png)
 
 ## Estructura del proyecto
 
@@ -131,7 +131,7 @@ practica_api_auth/
 ├── README.md
 ├── LEEME.txt
 ├── academico1.sql
-├── capturas/
+├── cap/
 ├── static/
 │   ├── css/estilos.css
 │   └── js/
