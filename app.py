@@ -8,7 +8,7 @@ from mysql.connector import Error as MySQLError
 from werkzeug.security import check_password_hash
 from dotenv import load_dotenv
 from auth import roles_requeridos
-
+from flask import Flask, request, jsonify, render_template, redirect, url_for
 
 import db
 
@@ -213,6 +213,20 @@ def login():
         additional_claims={"rol": usuario["rol"]},
     )
     return jsonify({"access_token": token}), 200
+
+@app.route("/")
+def inicio():
+    return redirect(url_for("login_vista"))
+
+
+@app.route("/login")
+def login_vista():
+    return render_template("login.html")
+
+
+@app.route("/panel")
+def panel_vista():
+    return render_template("panel.html")
 
 if __name__ == "__main__":
     app.run(debug=True)

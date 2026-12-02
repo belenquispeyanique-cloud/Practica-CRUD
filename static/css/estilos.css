@@ -486,12 +486,22 @@ footer {
         transform: scale(1);
     }
 }
+
 .grafica-contenedor {
-  position: relative;
-  height: 280px;
-  width: 100%;
+    position: relative;
+    height: 280px;
+    width: 100%;
 }
 
 [data-bs-theme="dark"] .grafica-contenedor {
-  color: #eceeee;
+    color: #eceeee;
+}
+
+.icono-logo {
+    font-size: 3rem;
+    color: var(--naranja);
+}
+
+.min-vh-75 {
+    min-height: 75vh;
 }
